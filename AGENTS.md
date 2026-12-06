@@ -12,5 +12,6 @@
 - `sh reference-server/run.sh` reads `KOSYNC_NAME` and `KOSYNC_PORT`, so `KOSYNC_NAME=kosync-sadr KOSYNC_PORT=18080 sh reference-server/run.sh start` runs a second server beside the default one. Stop it with the same `KOSYNC_NAME`.
 
 ### Toolchain
-- No package manager and no lockfile. CI installs only Node (`actions/setup-node`), the `koreader/kosync` image (a service container, and the default image in `reference-server/run.sh`), and a clone of koreader/test-data.
+- No package manager and no lockfile. The conformance workflow (.github/workflows/conformance.yml) installs only Node (`actions/setup-node`), the `koreader/kosync` image (a service container, and the default image in `reference-server/run.sh`), and a clone of koreader/test-data.
+- The Semgrep workflow (.github/workflows/semgrep.yml) runs `semgrep ci` in the `semgrep/semgrep` container image, pinned by tag and digest.
 - CI fetches koreader/test-data at commit c3b5d06e1ae8ea088bd898b0e7f9da3753d0d86c (master on 2024-12-16). The repo has no release tags, and SPEC.md cites that commit.
