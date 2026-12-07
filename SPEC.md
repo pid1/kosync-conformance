@@ -622,9 +622,11 @@ on `GET`.** Either reject the write or widen the read. **[K-DOC-ID-2]** records
 which character set a given server actually accepts, for the divergence table;
 it is an observation, not a requirement.
 
-The reference server violates `[K-DOC-ID-1]`. `PUT` and `GET` do not agree on
-what a legal document id is, so it will silently store positions it can never
-return.
+The released reference server (`koreader/kosync` v2.1.1, and the pinned source
+`237ab22`) violates `[K-DOC-ID-1]`. `PUT` and `GET` do not agree on what a legal
+document id is, so it will silently store positions it can never return.
+Upstream master fixed this in `koreader-sync-server` `d941a63` (PR #56,
+2026-09-21), described below; no tagged release carries the fix yet.
 `PUT` takes `document` from the JSON body, where no router pattern applies, so
 it accepts any non-empty colon-free string and writes it to Redis. `GET` routes
 on the path, so it can only retrieve ids matching `[A-Za-z0-9_]+`.
@@ -640,7 +642,7 @@ OpenResty 1.29.2.3, `gin/0.2.0`) on 2026-09-21:
 | `has.a.dot` | **200** | **404**, `text/html` |
 
 This is a defect in the reference implementation, recorded here rather than
-required of anyone: see §14.4. It is invisible in normal use because every
+required of anyone: see §14.3. It is invisible in normal use because every
 KOReader client sends a 32-character lowercase hex digest, which satisfies
 `[A-Za-z0-9_]+` under both derivation methods (§8). It becomes visible the
 moment a third-party client chooses its own id scheme — a UUID with hyphens, a
@@ -650,6 +652,13 @@ be written and never read back.
 
 **A new server SHOULD NOT reproduce this.** Either reject on `PUT` what you
 cannot serve on `GET`, or accept a wider character set on both.
+
+**Fixed upstream.** `koreader-sync-server` `d941a63` takes the first option:
+after the colon check (which still answers 403/2004), `PUT /syncs/progress`
+refuses any `document` not matching `^[A-Za-z0-9_]+$` with **403** and code
+**2007** (§6.1). A server built from master therefore passes `[K-DOC-ID-1]`. A
+client that chooses its own id scheme gets 2007 from such a server rather than
+a write it can never read back.
 
 **[K-GET-2]** When a position exists, the response is **200** with
 
@@ -821,6 +830,7 @@ failure, which it queues (§6.4).
 | 2004 | **403** | `Field 'document' not provided.` | missing/invalid `document` on PUT or GET |
 | 2005 | **402** | `User registration is disabled.` | `POST /users/create` when registration is off |
 | 2006 | **404** | `Account not found.` | `DELETE /users/me` for an unknown account |
+| 2007 | **403** | `Field 'document' contains characters the read route cannot serve.` | `PUT /syncs/progress`, `document` outside `[A-Za-z0-9_]+`. Upstream master only (`d941a63`), not in the released image or the pinned source |
 
 ### 6.2 Framework error codes
 
@@ -1803,7 +1813,7 @@ define. It runs in CI.
 | `[K-CT-4]` clients must not dispatch on response `Content-Type` | Client-side. The server half is `[K-CT-3]`, which is asserted. |
 | `[K-REG-1]` `password` is pre-hashed | Not directly observable: a correct server and a double-hashing server both accept the registration. The verifier asserts the consequence instead — register with key `K`, then authenticate with key `K` — which a double-hashing server fails. |
 | `[K-PUT-6]` atomic re-authorisation | Needs a race between a write and an account deletion that the verifier cannot reliably create. |
-| `[K-GET-1]` document-id character set | Not assertable as a rule, because the reference server's write and read paths disagree about it (§14.3). The verifier asserts the observable consequence as `[K-DOC-ID-1]` and records the charset as `[K-DOC-ID-2]`. |
+| `[K-GET-1]` document-id character set | Not assertable as a rule, because the released reference server's write and read paths disagree about it (§14.3; fixed on upstream master). The verifier asserts the observable consequence as `[K-DOC-ID-1]` and records the charset as `[K-DOC-ID-2]`. |
 | `[K-DEL-1]`, `[K-DEL-2]`, `[K-DEL-3]` deletion behaviour | `DELETE /users/me` is optional, unimplemented by every surveyed server but the reference, and probing it would delete the account under test. Reported as `INFO` only. |
 | `[K-PWD-2]` a password change preserves progress | `PUT /users/password` is optional, and asserting this means changing the credential mid-run, after which every later assertion would need the new key. |
 | `[K-FLD-2]` `progress` is a string on the wire | Client-side. The server half — that it round-trips byte-for-byte — is `[K-FLD-3]`, which is asserted. |
@@ -1978,6 +1988,12 @@ The conformance verifier records this as a `SHOULD`, not a `MUST`, precisely
 because the reference implementation fails it: a requirement derived from the
 reference cannot be one the reference violates. It is listed as a defect to be
 avoided by new servers, not as a rule already in force.
+
+Upstream master fixed it in `koreader-sync-server` `d941a63` (PR #56,
+2026-09-21): `PUT` now refuses an id the read route cannot serve, with 403/2007
+(§6.1). The fix is in `ghcr.io/koreader/kosync:sha-d941a63` and later, but not
+yet in a tagged release or on Docker Hub, whose `latest` is still v2.1.1. Once a
+release carries it, `[K-DOC-ID-1]` can be raised to `MUST`.
 
 ### 14.4 Error code 2004's message
 
