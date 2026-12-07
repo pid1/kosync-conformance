@@ -891,8 +891,10 @@ async function main() {
   // The reference server's router only binds :document against [A-Za-z0-9_]+
   // (gin/core/routes.lua:44). Anything else 404s at nginx, BEFORE the
   // controller runs -- while the PUT, which reads `document` from the JSON
-  // body, happily stores it. That asymmetry is a data black hole, so the
-  // round-trip is asserted as a MUST and the charset as INFO.
+  // body, happily stores it (koreader/kosync v2.1.1). That asymmetry is a data
+  // black hole, so the round-trip is asserted as a SHOULD and the charset as
+  // INFO. Upstream master fixed it in koreader-sync-server d941a63: PUT now
+  // refuses such an id with 403/2007, which passes this check.
   for (const [label, docId] of [
     ["a hyphen", `kosyncprobe-hyphen`],
     ["a dot", `kosyncprobe.dot`],
@@ -911,7 +913,7 @@ async function main() {
       expected: "either the PUT is rejected, or the position can be read back",
       actual: put.error ?? get.error ?? `PUT ${put.status}, GET ${get.status}${readable ? " (readable)" : " (NOT readable)"}`,
       note: stored && !readable
-        ? "the PUT stored a position that GET can never retrieve. THE REFERENCE SERVER ALSO FAILS THIS (gin/core/routes.lua:44 binds :document against [A-Za-z0-9_]+ only, so the read 404s at nginx while the write succeeds), which is why it is SHOULD and not MUST: it is a defect of the reference, recorded rather than required. Clients send 32-char hex, so it is invisible in normal use. Reject the id on PUT, or widen the read route."
+        ? "the PUT stored a position that GET can never retrieve. THE RELEASED REFERENCE IMAGE (koreader/kosync v2.1.1) ALSO FAILS THIS (gin/core/routes.lua:44 binds :document against [A-Za-z0-9_]+ only, so the read 404s at nginx while the write succeeds), which is why it is SHOULD and not MUST: it is a defect of the reference, recorded rather than required. Upstream master fixed it in koreader-sync-server d941a63 (PUT now answers 403/2007), not yet in a tagged release. Clients send 32-char hex, so it is invisible in normal use. Reject the id on PUT, or widen the read route."
         : undefined,
     });
     assert({

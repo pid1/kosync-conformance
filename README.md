@@ -84,7 +84,11 @@ disagreement about the protocol: `PUT` accepts any document id, while `GET`
 routes on `[A-Za-z0-9_]+` only, so an id containing a hyphen or a dot is stored
 and can never be read back (SPEC.md §5.5, §14.3). It is recorded as a SHOULD
 precisely because the reference fails it — a requirement derived from the
-reference cannot be one the reference violates.
+reference cannot be one the reference violates. Upstream master has fixed it
+(koreader-sync-server `d941a63`: `PUT` now refuses such an id with 403/2007),
+but no tagged release or Docker Hub image carries the fix yet, so the released
+image above still shows both failures. CI also runs the verifier, without
+gating, against `ghcr.io/koreader/kosync:latest`, which is built from master.
 
 Implementations not yet run against the verifier, but surveyed by source for
 SPEC.md §11: `crosspoint-reader/crosspoint-sync`, `Cmooon/kosync`,
